@@ -115,6 +115,7 @@ const soloRules = (available = true): SoloRules => ({
   lastWeek: 17,
   minWeeks: 8,
   chapters: 5,
+  minWindow: 2,
   lives: 3,
   weakMultiplier: 1.25,
   resistMultiplier: 0.75,
@@ -757,6 +758,8 @@ describe('starting a run', () => {
     const { wrapper, router } = await mountView(SoloStartView, api)
     await flushPromises()
     expect(wrapper.text()).toContain('Sign 8 heroes under a budget of 116 gold')
+    expect(wrapper.text()).toContain('bring down up to 4 monsters and The Dragon Tyrant')
+    expect(wrapper.text()).toContain('Each monster gets at least 2 weeks, so a run started late in the season faces fewer.')
     await wrapper.find('#party-name').setValue('Lone Wolves')
     await wrapper.find('form').trigger('submit')
     await flushPromises()

@@ -142,8 +142,10 @@ export interface SoloRules {
   lastWeek: number
   /** Weeks a run needs, from its first through lastWeek */
   minWeeks: number
-  /** Monsters in the campaign; the last is the boss */
+  /** Monsters in the campaign; the last is the boss. A short run has fewer, so each gets minWindow weeks */
   chapters: number
+  /** The fewest weeks any monster gets: 1 before ruleset 7, then 2 (docs/SOLO_SPEC.md, "The campaign") */
+  minWindow: number
   /** Missed deadlines the run survives: losing the last one ends it */
   lives: number
   /** Damage multiplier for a class the monster is weak to */
@@ -359,6 +361,7 @@ export const SOLO_V1: Ruleset = {
     lastWeek: 17,
     minWeeks: 8,
     chapters: 5,
+    minWindow: 1,
     lives: 3,
     weakMultiplier: 1.25,
     resistMultiplier: 0.75,
@@ -403,8 +406,19 @@ export const SOLO_V3: Ruleset = {
   solo: { ...soloRulesOf(SOLO_V2), hpParty: 'typical', projectionScale: 1.02 }
 }
 
+/**
+ * Solo's fourth ruleset (decided 2026-11-28): every monster gets at least 2 weeks. A short run gave its first monster
+ * and the boss a single week, one Sunday's scores with no swaps between, so short runs now drop chapters instead:
+ * 8-9 weeks play 4 monsters, 10 or more all 5.
+ */
+export const SOLO_V4: Ruleset = {
+  ...SOLO_V3,
+  version: 7,
+  solo: { ...soloRulesOf(SOLO_V3), minWindow: 2 }
+}
+
 const RULESETS = new Map<number, Ruleset>(
-  [RULESET_V1, CROSSOVER_V1, COOP_V1, SOLO_V1, SOLO_V2, SOLO_V3].map(ruleset => [ruleset.version, ruleset])
+  [RULESET_V1, CROSSOVER_V1, COOP_V1, SOLO_V1, SOLO_V2, SOLO_V3, SOLO_V4].map(ruleset => [ruleset.version, ruleset])
 )
 
 export const CURRENT_RULESET_VERSION = RULESET_V1.version
@@ -413,7 +427,7 @@ export const RULESET_FOR_MODE: Readonly<Record<LeagueMode, number>> = {
   classic: RULESET_V1.version,
   crossover: CROSSOVER_V1.version,
   coop: COOP_V1.version,
-  solo: SOLO_V3.version
+  solo: SOLO_V4.version
 }
 
 export function getRuleset(version: number): Ruleset {

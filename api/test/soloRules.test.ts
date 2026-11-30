@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { createRng } from '../src/lib/random.js'
 import { HERO_CLASSES, type HeroClass } from '../src/modules/heroes/classes.js'
-import { SOLO_V1 } from '../src/modules/scoring/rulesets.js'
+import { SOLO_V1, SOLO_V4 } from '../src/modules/scoring/rulesets.js'
 import { BOSS_NAME } from '../src/modules/season/campaign.js'
 import { ENCOUNTERS } from '../src/modules/season/encounters.js'
-import { bestParty, soloCost, soloEncounters, soloMonsters, soloWindows, typicalParty, type BuyableHero } from '../src/modules/solo/soloRules.js'
+import {
+  bestParty,
+  soloChapters,
+  soloCost,
+  soloEncounters,
+  soloMonsters,
+  soloRunWindows,
+  soloWindows,
+  typicalParty,
+  type BuyableHero
+} from '../src/modules/solo/soloRules.js'
 
 const rules = SOLO_V1.solo!
 
@@ -27,6 +37,26 @@ describe('Solo windows', () => {
     expect(soloWindows(14, 5)).toEqual([3, 3, 3, 3, 2])
     // 11 / 7 rounds up: two weeks for the boss
     expect(soloWindows(11, 5)).toEqual([2, 2, 2, 3, 2])
+  })
+
+  it('give every monster at least two weeks from ruleset 7, playing fewer monsters on a short run', () => {
+    const solo = SOLO_V4.solo!
+    expect(solo.minWindow).toBe(2)
+    // The shortest runs drop a chapter; 10 weeks or more play all five
+    expect(soloRunWindows(8, solo)).toEqual([2, 2, 2, 2])
+    expect(soloRunWindows(9, solo)).toEqual([2, 2, 3, 2])
+    expect(soloRunWindows(10, solo)).toEqual([2, 2, 2, 2, 2])
+    expect(soloRunWindows(11, solo)).toEqual([2, 2, 2, 3, 2])
+    expect(soloRunWindows(16, solo)).toEqual([3, 3, 4, 4, 2])
+    for (let weeks = solo.minWeeks; weeks <= 16; weeks++) {
+      const windows = soloRunWindows(weeks, solo)
+      expect(windows).toHaveLength(soloChapters(weeks, solo))
+      expect(windows.reduce((sum, w) => sum + w, 0)).toBe(weeks)
+      expect(Math.min(...windows)).toBeGreaterThanOrEqual(2)
+    }
+    // Earlier rulesets keep five monsters and single weeks
+    expect(soloRunWindows(8, rules)).toEqual([1, 2, 2, 2, 1])
+    expect(() => soloWindows(8, 5, 2)).toThrow("8 weeks can't give 5 monsters 2 weeks each")
   })
 
   it('always add up to the run and give every monster a week', () => {
@@ -188,6 +218,15 @@ describe('Solo monsters', () => {
     expect(monsters.map(({ name, weak, resists, boss }) => ({ name, weak, resists, boss }))).toEqual(soloEncounters('run-seed', 5))
     expect(soloMonsters('run-seed', 10, projected, rules)).toEqual(monsters)
     expect(soloMonsters('other-seed', 10, projected, rules)).not.toEqual(monsters)
+  })
+
+  it('end a short run with the boss, after fewer chapters', () => {
+    const monsters = soloMonsters('run-seed', 8, 80, SOLO_V4.solo!)
+    expect(monsters.map(monster => monster.boss)).toEqual([false, false, false, true])
+    expect(monsters[3]?.name).toBe(BOSS_NAME)
+    expect(monsters.map(monster => monster.deadline)).toEqual([2, 4, 6, 8])
+    // The same chapters a full run would open with
+    expect(monsters.slice(0, 3).map(monster => monster.name)).toEqual(soloEncounters('run-seed', 5).slice(0, 3).map(monster => monster.name))
   })
 
   it('grow with the projection: a stronger week to start means stronger monsters', () => {

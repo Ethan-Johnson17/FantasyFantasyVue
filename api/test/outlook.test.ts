@@ -13,6 +13,8 @@ interface Outlook {
   ranking: { ranked: number; pool: number } | null
   nextBattle: {
     week: number
+    /** When the week's first game kicks off (JSON), for modes that follow the NFL */
+    kicksOffAt: string | null
     opponent: { name: string } | null
     monster: string | null
     noChampion: boolean

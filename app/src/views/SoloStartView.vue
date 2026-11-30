@@ -49,7 +49,8 @@ async function submit() {
       Your party alone against a campaign of monsters, with real NFL players from this season.
       <template v-if="rules">
         Sign {{ rules.rosterSize }} heroes under a budget of {{ rules.cap }} gold, send {{ rules.partySize }} on the quest each week, and bring
-        down {{ rules.chapters - 1 }} monsters and {{ rules.boss }} before you lose {{ rules.lives }} lives.
+        down up to {{ rules.chapters - 1 }} monsters and {{ rules.boss }} before you lose {{ rules.lives }} lives.
+        <template v-if="rules.minWindow > 1">Each monster gets at least {{ rules.minWindow }} weeks, so a run started late in the season faces fewer.</template>
       </template>
       <RouterLink to="/how-it-works#solo">How it works</RouterLink>
     </p>

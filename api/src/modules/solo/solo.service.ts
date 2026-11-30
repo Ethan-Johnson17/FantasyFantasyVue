@@ -20,7 +20,7 @@ import { crossoverWeeks, firstWeekAfter, latestFinalWeek } from '../season/nflWe
 import { lockedThisWeek, nextWeek, readyWeekCount, weekGames } from '../season/season.service.js'
 import { currentNflSeason } from '../stats/seasons.js'
 import { NflGameModel } from '../stats/stats.models.js'
-import { bestParty, soloCost, soloEncounters, soloMonsters, soloWindows, typicalParty } from './soloRules.js'
+import { bestParty, soloCost, soloEncounters, soloMonsters, soloRunWindows, typicalParty } from './soloRules.js'
 
 /*
  * Solo runs (docs/SOLO_SPEC.md): one private party, bought under a budget from the whole current-season pool, against
@@ -260,7 +260,7 @@ export async function getSolo(viewer: AccountDocument, leagueId: string): Promis
   if (league.status === 'forming') {
     try {
       const when = await soloStart(new Date(), solo)
-      start = { firstWeek: when.firstWeek, weeks: when.weeks, windows: soloWindows(when.weeks, solo.chapters) }
+      start = { firstWeek: when.firstWeek, weeks: when.weeks, windows: soloRunWindows(when.weeks, solo) }
     } catch (error) {
       if (!(error instanceof Conflict)) throw error
       startProblem = error.message
@@ -281,7 +281,8 @@ export async function getSolo(viewer: AccountDocument, leagueId: string): Promis
   }
   const monsters = confirmed
     ? (league.campaign?.monsters ?? []).map(monster => ({ name: monster.name, weak: [...monster.weak], resists: monster.resists, boss: monster.boss }))
-    : soloEncounters(seed, solo.chapters).map(monster => ({ ...monster, weak: [...monster.weak] }))
+    : // A short run plays fewer monsters: as many as it would if confirmed now
+      soloEncounters(seed, start?.windows.length ?? solo.chapters).map(monster => ({ ...monster, weak: [...monster.weak] }))
   return {
     status: league.status,
     confirmed,

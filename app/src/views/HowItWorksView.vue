@@ -353,6 +353,9 @@ function back() {
           <strong>The campaign.</strong> {{ solo.chapters - 1 }} monsters, then a boss raid against {{ solo.boss }}, each weak to two
           classes ({{ multiplierText(solo.weakMultiplier) }}) and resisting one ({{ multiplierText(solo.resistMultiplier) }}). Their
           deadlines fit the weeks left in the NFL season, through week {{ solo.lastWeek }}.
+          <template v-if="solo.minWindow > 1">
+            Each monster gets at least {{ solo.minWindow }} weeks, so a run started late faces fewer before the boss.
+          </template>
         </li>
         <li>
           <strong>{{ solo.lives }} lives.</strong> A monster still standing at its deadline costs a life, and the story moves on. The run

@@ -5,7 +5,7 @@ import { HeroModel } from '../src/modules/heroes/hero.model.js'
 import { LeagueModel } from '../src/modules/leagues/league.model.js'
 import { PartyModel } from '../src/modules/leagues/party.model.js'
 import { loadCrossoverCandidates } from '../src/modules/draft/crossoverCandidates.js'
-import { getRuleset, SOLO_V1, SOLO_V2, SOLO_V3 } from '../src/modules/scoring/rulesets.js'
+import { getRuleset, SOLO_V1, SOLO_V2, SOLO_V4 } from '../src/modules/scoring/rulesets.js'
 import { soloCost, soloMonsters, typicalParty } from '../src/modules/solo/soloRules.js'
 import { monsterMultiplier, type CoopMonster } from '../src/modules/season/campaign.js'
 import { WeekResultModel } from '../src/modules/season/weekResult.model.js'
@@ -113,7 +113,7 @@ describe('starting a Solo run', () => {
   it('creates a private run of one party, with no PIN to share', async () => {
     const res = await host.post('/api/leagues/solo', { party })
     expect(res.status).toBe(201)
-    expect(res.body).toMatchObject({ mode: 'solo', status: 'forming', visibility: 'private', maxParties: 1, partyCount: 1, rulesetVersion: 6 })
+    expect(res.body).toMatchObject({ mode: 'solo', status: 'forming', visibility: 'private', maxParties: 1, partyCount: 1, rulesetVersion: 7 })
     expect(res.body.pin).toBeUndefined()
     expect(res.body.parties).toHaveLength(1)
     expect(res.body.parties[0]).toMatchObject({ name: 'Lone Wolves', isMine: true })
@@ -127,7 +127,7 @@ describe('starting a Solo run', () => {
     const id = await startRun()
     await LeagueModel.updateOne({ _id: id }, { $set: { rulesetVersion: SOLO_V1.version } }, { overwriteImmutable: true })
     expect((await soloOf(id)).cap).toBe(350)
-    expect((await LeagueModel.findById(id))!.rulesetVersion).toBe(SOLO_V3.version)
+    expect((await LeagueModel.findById(id))!.rulesetVersion).toBe(SOLO_V4.version)
 
     await host.post(`/api/leagues/${id}/cancel`)
     const { id: confirmed } = await confirmedRun()
@@ -148,7 +148,7 @@ describe('starting a Solo run', () => {
     const res = await host.post(`/api/leagues/${id}/solo/confirm`, { heroIds: ids, questParty: ids.slice(0, 5), champion: null })
     expect(res.status).toBe(200)
     expect(res.body).toMatchObject({ cap: 350, spent: 305 })
-    expect((await LeagueModel.findById(id))!.rulesetVersion).toBe(SOLO_V3.version)
+    expect((await LeagueModel.findById(id))!.rulesetVersion).toBe(SOLO_V4.version)
   })
 
   it('opens with the whole pool: every player who has played, priced by Level squared', async () => {
@@ -166,8 +166,8 @@ describe('starting a Solo run', () => {
     // Deciles of each class: three of the 30 quarterbacks at every Level
     const mages = (solo.pool as PoolHero[]).filter(hero => hero.heroClass === 'Mage')
     for (let level = 1; level <= 10; level++) expect(mages.filter(hero => hero.level === level)).toHaveLength(3)
-    // Confirmed now, the run plays NFL weeks 8-17: windows of 2, 2, 2, 3 and 1 weeks
-    expect(solo.start).toEqual({ firstWeek: 8, weeks: 10, windows: [2, 2, 2, 3, 1] })
+    // Confirmed now, the run plays NFL weeks 8-17: two weeks for each of the five monsters
+    expect(solo.start).toEqual({ firstWeek: 8, weeks: 10, windows: [2, 2, 2, 2, 2] })
     expect(solo.startProblem).toBeNull()
     expect(solo.monsters).toHaveLength(5)
     expect(solo.monsters[4]).toMatchObject({ name: 'The Dragon Tyrant', boss: true })
@@ -193,6 +193,24 @@ describe('starting a Solo run', () => {
     const res = await host.post('/api/leagues/solo', { party })
     expect(res.status).toBe(409)
     expect(res.body.error.message).toBe('Too little of the NFL season is left: Solo runs start by NFL week 10, so they open again next season')
+  })
+
+  it('plays fewer monsters on a short run, so each gets at least two weeks', async () => {
+    await NflGameModel.deleteMany({})
+    await seedSeasonGamesFrom(10)
+    const id = await startRun()
+    const solo = await soloOf(id)
+    // NFL weeks 10-17: four monsters of two weeks, where five would leave two of them a single week
+    expect(solo.start).toEqual({ firstWeek: 10, weeks: 8, windows: [2, 2, 2, 2] })
+    expect(solo.monsters).toHaveLength(4)
+    expect(solo.monsters.map((monster: { boss: boolean }) => monster.boss)).toEqual([false, false, false, true])
+    // Confirmed, the run fights the same four, with a deadline every two weeks
+    const built = await buildParty(id)
+    const res = await host.post(`/api/leagues/${id}/solo/confirm`, { heroIds: built.heroIds, questParty: built.questParty, champion: built.heroIds[0] })
+    expect(res.status).toBe(200)
+    const league = (await LeagueModel.findById(id))!
+    expect(league.campaign!.monsters.map(monster => monster.name)).toEqual(solo.monsters.map((monster: { name: string }) => monster.name))
+    expect(league.campaign!.monsters.map(monster => monster.deadline)).toEqual([2, 4, 6, 8])
   })
 
   it('opens from NFL week 2, once week 1 has gone final', async () => {
@@ -294,9 +312,9 @@ describe('confirming the party', () => {
     expect(league.nflWeeks?.map(week => week.nflWeek)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
     expect(league.weekOneAt?.getTime()).toBe(league.nflWeeks?.[0]?.finalAt.getTime())
     const monsters = league.campaign!.monsters
-    expect(monsters.map(monster => monster.deadline)).toEqual([2, 4, 6, 9, 10])
+    expect(monsters.map(monster => monster.deadline)).toEqual([2, 4, 6, 8, 10])
     // HP per week of the window stays within the seeded variation of one strength
-    const perWeek = monsters.map((monster, index) => monster.hp / [2, 2, 2, 3, 1][index]!)
+    const perWeek = monsters.map(monster => monster.hp / 2)
     expect(Math.max(...perWeek) / Math.min(...perWeek)).toBeLessThanOrEqual((1 + rules.hpVariation) / (1 - rules.hpVariation) + 0.01)
     // The shown monsters are the ones fought
     expect(res.body.monsters.map((monster: { name: string }) => monster.name)).toEqual(monsters.map(monster => monster.name))
@@ -315,7 +333,7 @@ describe('confirming the party', () => {
   it('sets the monsters against the typical party the cap buys: the highest Levels, best projected within a Level', async () => {
     const { id } = await confirmedRun()
     const league = (await LeagueModel.findById(id).select('+seed'))!
-    expect(league.rulesetVersion).toBe(SOLO_V3.version)
+    expect(league.rulesetVersion).toBe(SOLO_V4.version)
     const ruleset = getRuleset(league.rulesetVersion)
     const solo = ruleset.solo!
     // The same pool values and party the server uses, from the week the pool reflects
@@ -732,7 +750,7 @@ describe('the rules', () => {
     const rulesView = (await request(buildTestApp()).get('/api/rules')).body.solo
     expect(rulesView).toMatchObject({
       available: true,
-      version: 6,
+      version: 7,
       rosterSize: 8,
       partySize: 5,
       classLimits: { Paladin: 2 },
@@ -742,6 +760,7 @@ describe('the rules', () => {
       lastWeek: 17,
       minWeeks: 8,
       chapters: 5,
+      minWindow: 2,
       lives: 3,
       boss: 'The Dragon Tyrant'
     })
