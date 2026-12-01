@@ -97,13 +97,23 @@ natural 20s and 1s, the Champion leading the Quest party, synergies, and attribu
 Co-op's campaign (docs/COOP_SPEC.md), for one party:
 
 - **Five monsters:** four chapters drawn from Crossover's ten encounters in an order shuffled from the run's seed,
-  then the boss raid against **The Dragon Tyrant**. Each is weak to two classes ×1.25 and resists one ×0.75, and is
+  then the boss raid against **The Dragon Tyrant**. A short run plays fewer (below). Each is weak to two classes ×1.25 and resists one ×0.75, and is
   shown ahead of time.
 - **Deadlines scale to the weeks left.** With *W* weeks from the run's week 1 to NFL week 17, the boss raid gets
   `round(W / 7)` weeks (at least 1) and the other weeks are shared among the four chapters, any spare weeks going to
   the later ones. A run with 14 weeks
-  left gets Co-op's 3, 3, 3, 3 and 2; the shortest, 8 weeks, gets 1, 2, 2, 2 and 1. A run starting in NFL week 2
-  (16 weeks) gets 3, 3, 4, 4 and 2.
+  left gets Co-op's 3, 3, 3, 3 and 2; a run starting in NFL week 2 (16 weeks) gets 3, 3, 4, 4 and 2.
+- **Every monster gets at least 2 weeks** (ruleset 7, decided 2026-11-28). Before, the shortest run, 8 weeks, got 1, 2,
+  2, 2 and 1: its first monster and the boss each had one Sunday's scores, with no swaps between, which the user found
+  unrealistic after starting a run late. Now the boss gets at least 2 weeks, and a run too short to give five monsters
+  2 weeks each drops chapters before the boss instead: 8 weeks play 2, 2, 2 and 2 (three chapters and the boss), 9
+  weeks 2, 2, 3 and 2, and 10 weeks or more all five (10 weeks: 2 each; 11: 2, 2, 2, 3 and 2). The chapters kept are
+  the first ones the seed drew, and lives stay at 3. Runs confirmed earlier keep their monsters; runs still being
+  built move to the new rules when opened or confirmed.
+  Simulated on 2012-2025 with the typical party, runs starting in NFL week 10 (8 weeks) won 74% instead of 66%; week 8
+  83% (86%) and week 9 54% (55%) are within the noise of about 110 runs per start week, and all runs still win 71%.
+  HP still follows the weeks in each window, so a 2-week monster has twice a week's HP: the change is fairness (two
+  Sundays and a round of swaps to land it), not easier monsters.
 - **Unchanged from Co-op:** one monster at a time, falling early banks time, overkill carries over, a missed deadline
   costs one of **3 lives** and the story moves on, the run is won when the boss falls and lost when the last life
   goes or the boss outlasts its deadline.

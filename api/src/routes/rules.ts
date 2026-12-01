@@ -75,6 +75,7 @@ export function rulesRouter({
             lastWeek: solo.lastWeek,
             minWeeks: solo.minWeeks,
             chapters: solo.chapters,
+            minWindow: solo.minWindow,
             lives: solo.lives,
             weakMultiplier: solo.weakMultiplier,
             resistMultiplier: solo.resistMultiplier,

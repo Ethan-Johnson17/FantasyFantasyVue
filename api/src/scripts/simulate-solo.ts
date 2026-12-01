@@ -13,6 +13,7 @@
  *                                                      buyable party's projection (docs/SOLO_SPEC.md, "HP")
  *   npm run simulate:solo -- --hp-party best           set HP against the exact best party, as before 2026-11-17,
  *                                                      instead of the typical party (the highest Levels the cap buys)
+ *   npm run simulate:solo -- --min-window 1            let a monster have a single week, as before 2026-11-28
  *   npm run simulate:solo -- --curve 1                 costs by another curve: round(Level ^ curve) (Solo uses 2)
  *   npm run simulate:solo -- --pool league             Levels as deciles of a six-party Crossover pool
  *
@@ -34,7 +35,7 @@ import { critOf } from '../modules/season/crits.js'
 import { ENCOUNTERS } from '../modules/season/encounters.js'
 import { projectDamage } from '../modules/season/form.service.js'
 import { applyStrategy } from '../modules/season/strategy.js'
-import { bestParty, soloMonsters, soloWindows, typicalParty, type PartySlots } from '../modules/solo/soloRules.js'
+import { bestParty, soloMonsters, soloRunWindows, typicalParty, type PartySlots } from '../modules/solo/soloRules.js'
 import { DefenseWeekStatModel, PlayerWeekStatModel } from '../modules/stats/stats.models.js'
 
 const { values } = parseArgs({
@@ -47,7 +48,8 @@ const { values } = parseArgs({
     pool: { type: 'string', default: 'all' },
     curve: { type: 'string', default: '2' },
     'hp-fixed': { type: 'boolean', default: false },
-    'hp-party': { type: 'string' }
+    'hp-party': { type: 'string' },
+    'min-window': { type: 'string' }
   }
 })
 const SEEDS = Number(values.seeds)
@@ -76,7 +78,9 @@ const SOLO_RULESET = getRuleset(RULESET_FOR_MODE.solo)
 /** Solo's rules (docs/SOLO_SPEC.md): lives and class modifiers, the budget, swaps and calendar */
 const SOLO = (() => {
   if (!SOLO_RULESET.solo) throw new Error('The Solo ruleset has no Solo rules')
-  return SOLO_RULESET.solo
+  const minWindow = values['min-window'] === undefined ? SOLO_RULESET.solo.minWindow : Number(values['min-window'])
+  if (!Number.isInteger(minWindow) || minWindow < 1 || minWindow > 3) throw new Error('--min-window must be 1 to 3')
+  return { ...SOLO_RULESET.solo, minWindow }
 })()
 const ROSTER = SOLO_RULESET.lineup.rosterSize
 const PARTY = SOLO_RULESET.quest?.partySize ?? 5
@@ -406,6 +410,7 @@ interface Result {
   won: boolean
   livesLost: number
   lostAt: number | null
+  lostToBoss: boolean
 }
 
 const SEED_NAMES = Array.from({ length: SEEDS }, (_, n) => n)
@@ -421,7 +426,7 @@ function campaign(run: Run, n: number, perWeek: number, chapterFactor: number, b
     state = playCampaignWeek(state, run.byEncounter[week]?.[encounter] ?? 0, week, monsters).state
   }
   const won = state.outcome === 'won'
-  return { won, livesLost: rules.lives - state.livesLeft, lostAt: won ? null : state.chapter }
+  return { won, livesLost: rules.lives - state.livesLeft, lostAt: won ? null : state.chapter, lostToBoss: !won && state.chapter === monsters.length }
 }
 
 const pct = (part: number, whole: number) => `${((100 * part) / Math.max(1, whole)).toFixed(0)}%`
@@ -581,12 +586,14 @@ if (values.boss === undefined) {
   console.log(`\nBy start week (${HP_PLAN})`)
   for (let start = FIRST_START; start <= LAST_START; start++) {
     const weeks = LAST_WEEK - start + 1
-    report(`  NFL week ${String(start)} (${String(weeks)} weeks: ${soloWindows(weeks, SOLO.chapters).join('/')})`, sensible.filter(row => row.run.start === start))
+    report(`  NFL week ${String(start)} (${String(weeks)} weeks: ${soloRunWindows(weeks, SOLO).join('/')})`, sensible.filter(row => row.run.start === start))
   }
   console.log(`\nWhere ${HP_PLAN} runs lost`)
-  for (let chapter = 1; chapter <= 5; chapter++) {
-    console.log(`  chapter ${String(chapter)}${chapter === 5 ? ' (boss)' : ''}: ${pct(sensible.filter(row => row.result.lostAt === chapter).length, sensible.length)} of runs`)
+  for (let chapter = 1; chapter <= SOLO.chapters - 1; chapter++) {
+    const lost = sensible.filter(row => row.result.lostAt === chapter && !row.result.lostToBoss).length
+    console.log(`  chapter ${String(chapter)}: ${pct(lost, sensible.length)} of runs`)
   }
+  console.log(`  the boss: ${pct(sensible.filter(row => row.result.lostToBoss).length, sensible.length)} of runs`)
   console.log(`\nWin rate by season (${HP_PLAN})`)
   const years = Array.from({ length: seasonCount }, (_, index) => FIRST_LEAGUE_SEASON + index)
   console.log(`  ${years.map(season => `${String(season)}: ${pct(sensible.filter(row => row.run.season === season && row.result.won).length, sensible.filter(row => row.run.season === season).length)}`).join('  ')}`)

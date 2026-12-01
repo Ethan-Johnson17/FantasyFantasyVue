@@ -241,7 +241,9 @@ export interface SoloRules {
   firstWeek: number
   lastWeek: number
   minWeeks: number
+  /** Monsters in a full campaign, the boss last; a short run plays fewer so each gets minWindow weeks */
   chapters: number
+  minWindow: number
   lives: number
   weakMultiplier: number
   resistMultiplier: number

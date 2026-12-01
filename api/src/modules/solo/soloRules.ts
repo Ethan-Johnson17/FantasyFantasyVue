@@ -155,11 +155,12 @@ export function typicalParty<T extends BuyableHero & { level: number }>(
  * Each monster's window in weeks, for a run of `weeks`: the boss gets round(weeks / 7) (at least 1), and the rest are
  * shared among the chapters before it, any spare weeks going to the later ones.
  */
-export function soloWindows(weeks: number, chapters: number): number[] {
+export function soloWindows(weeks: number, chapters: number, minWindow = 1): number[] {
   if (chapters < 2) throw new Error('A campaign needs chapters before the boss')
-  const boss = Math.max(1, Math.round(weeks / 7))
+  const boss = Math.max(minWindow, Math.round(weeks / 7))
   const rest = weeks - boss
   const base = Math.floor(rest / (chapters - 1))
+  if (base < minWindow) throw new Error(`${String(weeks)} weeks can't give ${String(chapters)} monsters ${String(minWindow)} weeks each`)
   const spare = rest - base * (chapters - 1)
   return [...Array.from({ length: chapters - 1 }, (_, index) => base + (index >= chapters - 1 - spare ? 1 : 0)), boss]
 }
@@ -179,9 +180,20 @@ export function soloEncounters(seed: string, chapters: number): Pick<CoopMonster
  * projected damage per week x projectionScale x the window's weeks x the chapter or boss factor, varied by up to
  * hpVariation from the seed. Deadlines count game weeks from the run's first.
  */
+/**
+ * How many monsters a run of `weeks` plays: all the rules' chapters, or fewer on a short run so that each gets at least
+ * minWindow weeks (8-9 weeks play 4 from ruleset 7). Never fewer than one chapter and the boss.
+ */
+export const soloChapters = (weeks: number, rules: Pick<SoloRules, 'chapters' | 'minWindow'>): number =>
+  Math.min(rules.chapters, Math.max(2, Math.floor(weeks / rules.minWindow)))
+
+/** Each monster's window for a run of `weeks` under these rules (see soloWindows and soloChapters) */
+export const soloRunWindows = (weeks: number, rules: Pick<SoloRules, 'chapters' | 'minWindow'>): number[] =>
+  soloWindows(weeks, soloChapters(weeks, rules), rules.minWindow)
+
 export function soloMonsters(seed: string, weeks: number, projected: number, rules: SoloRules): CoopMonster[] {
-  const windows = soloWindows(weeks, rules.chapters)
-  const encounters = soloEncounters(seed, rules.chapters)
+  const windows = soloRunWindows(weeks, rules)
+  const encounters = soloEncounters(seed, windows.length)
   const variation = createRng(seed, 'campaign-hp')
   let deadline = 0
   return encounters.map((encounter, index) => {
